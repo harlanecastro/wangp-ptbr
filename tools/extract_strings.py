@@ -93,6 +93,12 @@ class TextNodeParser(HTMLParser):
         self.skip_depth = 0
 
     def handle_starttag(self, tag, attrs):
+        classes = (dict(attrs).get("class") or "").split()
+        if tag == "code" and "language-text" in classes:
+            # Exemplo em texto simples: o tradutor traduz linha a linha, então extrai cada linha.
+            self.text_code_depth = getattr(self, "text_code_depth", 0) + 1
+            self.skip_depth = max(0, self.skip_depth - 1)  # desfaz o <pre> que veio antes
+            return
         if tag in SKIP_TAGS:
             self.skip_depth += 1
         for name, value in attrs:
@@ -107,11 +113,17 @@ class TextNodeParser(HTMLParser):
                 self.texts.append(value)
 
     def handle_endtag(self, tag):
+        if tag == "code" and getattr(self, "text_code_depth", 0):
+            self.text_code_depth -= 1
+            self.skip_depth += 1  # volta a contar o <pre> que ainda vai fechar
+            return
         if tag in SKIP_TAGS and self.skip_depth:
             self.skip_depth -= 1
 
     def handle_data(self, data):
-        if not self.skip_depth:
+        if getattr(self, "text_code_depth", 0):
+            self.texts.extend(data.split("\n"))
+        elif not self.skip_depth:
             self.texts.append(data)
 
 
