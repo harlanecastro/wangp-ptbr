@@ -1,0 +1,289 @@
+/* WanGP pt-BR — traduz a interface no navegador sem alterar arquivos do WanGP.
+   O plugin.py troca __WANGP_PTBR_DICT__ pelo dicionário e cola este trecho dentro
+   da função js= do gr.Blocks (roda uma vez, depois que a tela monta). */
+;(function () {
+  try {
+    var DICT = __WANGP_PTBR_DICT__;
+
+    function installTranslator(win, DICT) {
+      var doc = win.document;
+      if (win.__wangpPtbr) return win.__wangpPtbr;
+
+      var TEXT_ATTRS = ["placeholder", "title", "aria-label", "alt", "data-tooltip"];
+      var SKIP_SELECTOR = "script,style,code,pre,textarea,svg text,[contenteditable=''],[contenteditable='true'],.wangp-ptbr-skip";
+      var DATA_IFRAME_PREFIX = "data:text/html;base64,";
+      var LETTERS = /[A-Za-z]{2}/;
+      var MISSING_LIMIT = 20000;
+
+      var exact = new Map();
+      var translated = new Set(); // textos que já são tradução: nunca contam como faltando
+      Object.keys(DICT.exact || {}).forEach(function (k) { exact.set(k, DICT.exact[k]); translated.add(DICT.exact[k]); });
+      // Só registra como faltando o que parece texto de interface (não URL, caminho ou identificador).
+      var NOT_UI = /^(https?:\/\/|www\.)|^[\w.\-]+\/[\w.\-\/]*$|^[\w\-]+\.[a-z0-9]{2,4}$|^[a-z0-9_]+$/;
+
+      // Padrões com {0}, {1}…: viram regex ancorada; os mais específicos (mais texto fixo) primeiro.
+      var patterns = Object.keys(DICT.patterns || {}).map(function (en) {
+        var parts = en.split(/\{(\d+)\}/);
+        var source = "^", literal = "", longest = "";
+        var order = [];
+        for (var i = 0; i < parts.length; i++) {
+          if (i % 2 === 0) {
+            var chunk = parts[i];
+            literal += chunk;
+            if (chunk.trim().length > longest.length) longest = chunk.trim();
+            source += chunk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+          } else {
+            order.push(parts[i]);
+            source += "([\\s\\S]+?)";
+          }
+        }
+        return { re: new RegExp(source + "$"), pt: DICT.patterns[en], order: order, weight: literal.length, needle: longest };
+      }).sort(function (a, b) { return b.weight - a.weight; });
+
+      var cache = new Map();
+      var missing = new Set();
+
+      function norm(s) { return s.replace(/\s+/g, " ").trim(); }
+
+      function translateKey(key) {
+        if (cache.has(key)) return cache.get(key);
+        var out = exact.has(key) ? exact.get(key) : null;
+        if (out === null) {
+          for (var i = 0; i < patterns.length; i++) {
+            var p = patterns[i];
+            if (p.needle && key.indexOf(p.needle) < 0) continue;
+            var m = p.re.exec(key);
+            if (!m) continue;
+            var values = {};
+            p.order.forEach(function (n, idx) {
+              var v = m[idx + 1];
+              var nv = norm(v);
+              values[n] = exact.has(nv) ? exact.get(nv) : v;
+            });
+            out = p.pt.replace(/\{(\d+)\}/g, function (_, n) { return n in values ? values[n] : "{" + n + "}"; });
+            break;
+          }
+        }
+        if (out === null && !translated.has(key) && /[a-z]{2}/.test(key) && !NOT_UI.test(key) && missing.size < MISSING_LIMIT) missing.add(key);
+        cache.set(key, out);
+        return out;
+      }
+
+      // Traduz preservando os espaços das pontas do texto original.
+      function translate(text) {
+        if (!text || !LETTERS.test(text)) return null;
+        var key = norm(text);
+        if (!key) return null;
+        var out = translateKey(key);
+        if (out === null || out === key) return null;
+        var lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
+        return lead + out + trail;
+      }
+
+      function skipped(el) {
+        return !el || (el.closest && el.closest(SKIP_SELECTOR));
+      }
+
+      // ---------------------------------------------------------- nós de texto
+      var textDone = new WeakMap();
+
+      function doText(node) {
+        var cur = node.data;
+        if (textDone.get(node) === cur) return;
+        if (skipped(node.parentElement)) { textDone.set(node, cur); return; }
+        var t = translate(cur);
+        if (t !== null) { node.data = t; textDone.set(node, t); }
+        else textDone.set(node, cur);
+      }
+
+      // ---------------------------------------------------------- atributos
+      var attrDone = new WeakMap();
+
+      function doAttr(el, name) {
+        var cur = el.getAttribute(name);
+        if (cur === null) return;
+        var seen = attrDone.get(el);
+        if (!seen) { seen = {}; attrDone.set(el, seen); }
+        if (seen[name] === cur) return;
+        var t = translate(cur);
+        if (t !== null) { seen[name] = t; el.setAttribute(name, t); }
+        else seen[name] = cur;
+      }
+
+      // ---------------------------------------------------------- valores de campos
+      // Só campos que mostram texto da interface: dropdowns (valor exibido da opção),
+      // botões <input> e campos somente leitura/desabilitados. Prompts editáveis nunca.
+      var valueHooked = new WeakSet();
+
+      function showsUiText(el) {
+        if (el.tagName === "INPUT") {
+          var type = (el.getAttribute("type") || "text").toLowerCase();
+          if (type === "button" || type === "submit" || type === "reset") return true;
+          if (el.getAttribute("role") === "listbox" || el.closest(".wrap-inner")) return true;
+          if (type !== "text") return false;
+        }
+        return el.disabled || el.readOnly;
+      }
+
+      function hookValue(el) {
+        if (valueHooked.has(el)) return;
+        if (el.tagName === "INPUT") {
+          var type = (el.getAttribute("type") || "text").toLowerCase();
+          if (["text", "button", "submit", "reset", "search", ""].indexOf(type) < 0) return;
+        }
+        var proto = el.tagName === "INPUT" ? win.HTMLInputElement.prototype : win.HTMLTextAreaElement.prototype;
+        var desc = Object.getOwnPropertyDescriptor(proto, "value");
+        if (!desc || !desc.set) return;
+        valueHooked.add(el);
+        try {
+          Object.defineProperty(el, "value", {
+            configurable: true,
+            enumerable: true,
+            get: function () { return desc.get.call(this); },
+            set: function (v) {
+              var t = (v != null && showsUiText(this)) ? translate(String(v)) : null;
+              desc.set.call(this, t !== null ? t : v);
+            }
+          });
+        } catch (e) { return; }
+        if (showsUiText(el)) {
+          var cur = desc.get.call(el);
+          var t = translate(cur);
+          if (t !== null) desc.set.call(el, t);
+        }
+      }
+
+      // ---------------------------------------------------------- iframes
+      var iframeDone = new WeakSet();
+
+      function selfSource() {
+        return "(" + installTranslator.toString() + ")(window," +
+          JSON.stringify(DICT).replace(/<\//g, "<\\/").split(String.fromCharCode(0x2028)).join("\\u2028").split(String.fromCharCode(0x2029)).join("\\u2029") + ");";
+      }
+
+      function decodeBase64Utf8(b64) {
+        var bin = win.atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new win.TextDecoder("utf-8").decode(bytes);
+      }
+
+      function encodeBase64Utf8(text) {
+        var bytes = new win.TextEncoder().encode(text);
+        var bin = "";
+        for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return win.btoa(bin);
+      }
+
+      function doIframe(frame) {
+        var src = frame.getAttribute("src") || "";
+        // Motion Designer: HTML embutido num data: URL (origem opaca) — injeta o tradutor no próprio HTML.
+        if (src.indexOf(DATA_IFRAME_PREFIX) === 0) {
+          if (frame.getAttribute("data-wangp-ptbr") === src.length + "") return;
+          try {
+            var html = decodeBase64Utf8(src.slice(DATA_IFRAME_PREFIX.length));
+            if (html.indexOf("__wangpPtbrInjected") < 0) {
+              var script = "<script>/*__wangpPtbrInjected*/" + selfSource() + "<\/script>";
+              html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + script; }) : script + html;
+              var next = DATA_IFRAME_PREFIX + encodeBase64Utf8(html);
+              frame.setAttribute("data-wangp-ptbr", next.length + "");
+              frame.setAttribute("src", next);
+            }
+          } catch (e) { console.warn("[wangp-ptbr] iframe data:", e); }
+          return;
+        }
+        // Showrunner e outros iframes da mesma origem: instala no documento do iframe quando carregar.
+        if (!iframeDone.has(frame)) {
+          iframeDone.add(frame);
+          frame.addEventListener("load", function () { attachSameOrigin(frame); });
+        }
+        attachSameOrigin(frame);
+      }
+
+      function attachSameOrigin(frame) {
+        try {
+          var w = frame.contentWindow;
+          if (!w || !w.document || w.location.href === "about:blank") return;
+          if (w.__wangpPtbr) return;
+          installTranslator(w, DICT);
+        } catch (e) { /* origem diferente: ignora */ }
+      }
+
+      // ---------------------------------------------------------- varredura
+      function doElement(el) {
+        for (var i = 0; i < TEXT_ATTRS.length; i++) if (el.hasAttribute(TEXT_ATTRS[i])) doAttr(el, TEXT_ATTRS[i]);
+        var tag = el.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") hookValue(el);
+        else if (tag === "IFRAME") doIframe(el);
+      }
+
+      function scan(root) {
+        if (!root) return;
+        if (root.nodeType === 3) { doText(root); return; }
+        if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+        if (root.nodeType === 1) {
+          if (root.matches && root.matches("script,style")) return;
+          doElement(root);
+        }
+        var walker = doc.createTreeWalker(root, 5 /* ELEMENT | TEXT */, null);
+        var node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeType === 3) doText(node);
+          else if (node.tagName !== "SCRIPT" && node.tagName !== "STYLE") doElement(node);
+        }
+      }
+
+      var observer = new win.MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          var r = records[i];
+          if (r.type === "childList") {
+            for (var j = 0; j < r.addedNodes.length; j++) scan(r.addedNodes[j]);
+          } else if (r.type === "characterData") {
+            doText(r.target);
+          } else if (r.type === "attributes") {
+            var el = r.target;
+            if (r.attributeName === "src" && el.tagName === "IFRAME") doIframe(el);
+            else if (r.attributeName === "disabled" || r.attributeName === "readonly") {
+              if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") hookValue(el);
+            } else doAttr(el, r.attributeName);
+          }
+        }
+      });
+
+      function start() {
+        doc.documentElement.setAttribute("lang", "pt-BR");
+        scan(doc.body || doc.documentElement);
+        observer.observe(doc.documentElement, {
+          subtree: true, childList: true, characterData: true, attributes: true,
+          attributeFilter: TEXT_ATTRS.concat(["src", "disabled", "readonly"])
+        });
+      }
+
+      // Iframes respondem ao pai com a lista do que ficou sem tradução (usado pelo coverage_check.js).
+      win.addEventListener("message", function (ev) {
+        if (!ev.data || ev.data.type !== "wangp-ptbr-get-missing") return;
+        try { ev.source.postMessage({ type: "wangp-ptbr-missing", href: String(win.location.href).slice(0, 60), missing: Array.from(missing) }, "*"); } catch (e) { }
+      });
+
+      var api = {
+        translate: translate,
+        missing: missing,
+        rescan: function () { scan(doc.body || doc.documentElement); },
+        stats: function () { return { exact: exact.size, patterns: patterns.length, cached: cache.size, missing: missing.size }; }
+      };
+      win.__wangpPtbr = api;
+      win.__wangpPtbrMissing = missing;
+
+      if (doc.readyState === "loading") {
+        // Dentro do iframe do Motion Designer o script roda antes do <body>: observa já e varre no DOMContentLoaded.
+        observer.observe(doc.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: TEXT_ATTRS.concat(["src", "disabled", "readonly"]) });
+        doc.addEventListener("DOMContentLoaded", start);
+      } else start();
+      return api;
+    }
+
+    installTranslator(window, DICT);
+  } catch (e) {
+    console.error("[wangp-ptbr] falha ao iniciar a tradução:", e);
+  }
+})();
