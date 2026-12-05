@@ -40,6 +40,7 @@
         return { re: new RegExp(source + "$"), pt: DICT.patterns[en], order: order, weight: literal.length, needle: longest };
       }).sort(function (a, b) { return b.weight - a.weight; });
 
+      var PROSE = /(?:\b[a-z]{2,}\b[\s\S]*?){4}/;
       var cache = new Map();
       var missing = new Set();
 
@@ -55,13 +56,17 @@
             if (p.needle && key.indexOf(p.needle) < 0) continue;
             var m = p.re.exec(key);
             if (!m) continue;
-            var values = {};
+            var values = {}, prose = false;
             p.order.forEach(function (n, idx) {
               var v = m[idx + 1];
               // O valor capturado pode ser outra frase do dicionário (ex.: rótulo montado com outro texto).
               var tv = depth < 2 ? translateKey(norm(v), depth + 1) : null;
+              // Valor dinâmico é nome ou número; uma frase em inglês inteira capturada indica padrão genérico
+              // demais (ex.: "Original {0}") pegando um texto que não é dele.
+              if (tv === null && PROSE.test(v)) prose = true;
               values[n] = tv !== null ? tv : v;
             });
+            if (prose) continue;
             out = p.pt.replace(/\{(\d+)\}/g, function (_, n) { return n in values ? values[n] : "{" + n + "}"; });
             break;
           }
@@ -82,8 +87,15 @@
         return lead + out + trail;
       }
 
+      // Blocos de código ficam em inglês, exceto os de texto simples (exemplos de pedido, class="language-text").
       function skipped(el) {
-        return !el || (el.closest && el.closest(SKIP_SELECTOR));
+        if (!el || !el.closest) return true;
+        var hit = el.closest(SKIP_SELECTOR);
+        if (!hit) return false;
+        if ((hit.tagName === "CODE" || hit.tagName === "PRE") && el.closest("code.language-text")) {
+          return !!el.closest("script,style,textarea,[contenteditable=''],[contenteditable='true'],.wangp-ptbr-skip");
+        }
+        return true;
       }
 
       // ---------------------------------------------------------- nós de texto

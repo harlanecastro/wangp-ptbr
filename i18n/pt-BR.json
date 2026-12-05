@@ -11754,7 +11754,12 @@
   "Extensão · pt-BR": "Extensão · pt-BR",
   "Interface em português": "Interface em português",
   "Traduz no navegador todos os textos do WanGP, dos apps e dos guias para pt-BR. As atualizações do WanGP não apagam a tradução.": "Traduz no navegador todos os textos do WanGP, dos apps e dos guias para pt-BR. As atualizações do WanGP não apagam a tradução.",
-  "Traduz toda a interface do WanGP para português do Brasil, sem alterar arquivos do WanGP.": "Traduz toda a interface do WanGP para português do Brasil, sem alterar arquivos do WanGP."
+  "Traduz toda a interface do WanGP para português do Brasil, sem alterar arquivos do WanGP.": "Traduz toda a interface do WanGP para português do Brasil, sem alterar arquivos do WanGP.",
+  "Original uses the faster OpenCV DIS estimator. RAFT generally produces higher-quality motion vectors.": "Original usa o estimador DIS do OpenCV, mais rápido. O RAFT costuma gerar vetores de movimento de melhor qualidade.",
+  "Auto uses 240 frames on GPUs with at least 24 GB, 120 with at least 12 GB, otherwise 60. Finite values are adjusted down to the nearest 4n+1 model window.": "Auto usa 240 quadros em GPUs com pelo menos 24 GB, 120 com pelo menos 12 GB e 60 nas demais. Valores fixos são arredondados para baixo até a janela 4n+1 do modelo mais próxima.",
+  "Auto: only when the allocated VRAM would run short (Extreme if it must)": "Auto: só quando a VRAM alocada for faltar (Extreme se for preciso)",
+  "Deepy Prime is available with the current Prompt Enhancer and context configuration.": "O Deepy Prime está disponível com a configuração atual do Prompt Enhancer e do contexto.",
+  "Trim First Frames in First Window or if there is no Overlap Frames": "Cortar os primeiros quadros na primeira janela ou quando não há quadros de sobreposição"
  },
  "patterns": {
   "\"Space isn't working because\" {0}": "\"O Space não está funcionando porque\" {0}",
