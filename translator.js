@@ -1,5 +1,5 @@
 /* WanGP pt-BR — traduz a interface no navegador sem alterar arquivos do WanGP.
-   O plugin.py troca __WANGP_PTBR_DICT__ pelo dicionário e cola este trecho dentro
+   O plugin.py troca o marcador do dicionário (var DICT) pelo JSON e cola este trecho dentro
    da função js= do gr.Blocks (roda uma vez, depois que a tela monta). */
 ;(function () {
   try {
@@ -45,7 +45,8 @@
 
       function norm(s) { return s.replace(/\s+/g, " ").trim(); }
 
-      function translateKey(key) {
+      function translateKey(key, depth) {
+        depth = depth || 0;
         if (cache.has(key)) return cache.get(key);
         var out = exact.has(key) ? exact.get(key) : null;
         if (out === null) {
@@ -57,15 +58,16 @@
             var values = {};
             p.order.forEach(function (n, idx) {
               var v = m[idx + 1];
-              var nv = norm(v);
-              values[n] = exact.has(nv) ? exact.get(nv) : v;
+              // O valor capturado pode ser outra frase do dicionário (ex.: rótulo montado com outro texto).
+              var tv = depth < 2 ? translateKey(norm(v), depth + 1) : null;
+              values[n] = tv !== null ? tv : v;
             });
             out = p.pt.replace(/\{(\d+)\}/g, function (_, n) { return n in values ? values[n] : "{" + n + "}"; });
             break;
           }
         }
-        if (out === null && !translated.has(key) && /[a-z]{2}/.test(key) && !NOT_UI.test(key) && missing.size < MISSING_LIMIT) missing.add(key);
-        cache.set(key, out);
+        if (out === null && !depth && !translated.has(key) && /[a-z]{2}/.test(key) && !NOT_UI.test(key) && missing.size < MISSING_LIMIT) missing.add(key);
+        if (out !== null || !depth) cache.set(key, out);
         return out;
       }
 
@@ -94,6 +96,35 @@
         var t = translate(cur);
         if (t !== null) { node.data = t; textDone.set(node, t); }
         else textDone.set(node, cur);
+      }
+
+      // ---------------------------------------------------------- frases quebradas em <span> por palavra
+      // Ex.: <span>Model</span> <span>X</span> <span>is</span> <span>Loaded</span>: traduz a frase inteira
+      // e põe o resultado no primeiro <span>, esvaziando os demais.
+      var spansDone = new WeakMap();
+
+      function wordSpans(el) {
+        var kids = el.childNodes, spans = [];
+        if (el.children.length < 2) return null;
+        for (var i = 0; i < kids.length; i++) {
+          var k = kids[i];
+          if (k.nodeType === 3) { if (k.data.trim()) return null; continue; }
+          if (k.nodeType !== 1 || k.tagName !== "SPAN" || k.children.length || k.attributes.length) return null;
+          spans.push(k);
+        }
+        return spans.length >= 2 ? spans : null;
+      }
+
+      function doWordSpans(el) {
+        var spans = wordSpans(el);
+        if (!spans) return;
+        var joined = norm(spans.map(function (sp) { return sp.textContent; }).join(" "));
+        if (!joined || spansDone.get(el) === joined) return;
+        var out = translate(joined);
+        if (out === null) { spansDone.set(el, joined); return; }
+        missing.delete(joined);
+        spans.forEach(function (sp, i) { sp.textContent = i === 0 ? out : ""; textDone.set(sp.firstChild || sp, sp.textContent); });
+        spansDone.set(el, norm(out));
       }
 
       // ---------------------------------------------------------- atributos
@@ -214,6 +245,7 @@
         for (var i = 0; i < TEXT_ATTRS.length; i++) if (el.hasAttribute(TEXT_ATTRS[i])) doAttr(el, TEXT_ATTRS[i]);
         var tag = el.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA") hookValue(el);
+        else if (el.children.length >= 2 && el.firstElementChild.tagName === "SPAN") doWordSpans(el);
         else if (tag === "IFRAME") doIframe(el);
       }
 
@@ -238,8 +270,11 @@
           var r = records[i];
           if (r.type === "childList") {
             for (var j = 0; j < r.addedNodes.length; j++) scan(r.addedNodes[j]);
+            if (r.target.nodeType === 1 && r.target.firstElementChild && r.target.firstElementChild.tagName === "SPAN") doWordSpans(r.target);
           } else if (r.type === "characterData") {
-            doText(r.target);
+            var parent = r.target.parentElement;
+            if (parent && parent.tagName === "SPAN" && parent.parentElement && wordSpans(parent.parentElement)) doWordSpans(parent.parentElement);
+            else doText(r.target);
           } else if (r.type === "attributes") {
             var el = r.target;
             if (r.attributeName === "src" && el.tagName === "IFRAME") doIframe(el);

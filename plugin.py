@@ -7,15 +7,16 @@ from shared.utils.plugins import WAN2GPPlugin
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 DICT_PATH = os.path.join(PLUGIN_DIR, "i18n", "pt-BR.json")
 JS_PATH = os.path.join(PLUGIN_DIR, "translator.js")
-DICT_PLACEHOLDER = "__WANGP_PTBR_DICT__"
+DICT_PLACEHOLDER = "var DICT = __WANGP_PTBR_DICT__;"
 
 
 def load_dictionary() -> dict:
     with open(DICT_PATH, "r", encoding="utf-8") as fh:
         data = json.load(fh)
-    # Entradas que ficam iguais ao inglês (nomes próprios, identificadores) não precisam ir ao navegador.
+    # Entradas iguais ao inglês (nomes próprios, identificadores) também vão: assim o navegador sabe
+    # que não faltam e não as lista na cobertura.
     return {
-        section: {en: pt for en, pt in data.get(section, {}).items() if isinstance(pt, str) and pt and pt != en}
+        section: {en: pt for en, pt in data.get(section, {}).items() if isinstance(pt, str) and pt}
         for section in ("exact", "patterns")
     }
 
@@ -25,7 +26,9 @@ def build_script() -> str:
         script = fh.read()
     payload = json.dumps(load_dictionary(), ensure_ascii=False, separators=(",", ":"))
     payload = payload.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-    return script.replace(DICT_PLACEHOLDER, payload, 1)
+    if DICT_PLACEHOLDER not in script:
+        raise ValueError("marcador do dicionário não encontrado no translator.js")
+    return script.replace(DICT_PLACEHOLDER, "var DICT = " + payload + ";", 1)
 
 
 class PtBrTranslatorPlugin(WAN2GPPlugin):

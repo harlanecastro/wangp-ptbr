@@ -1,7 +1,8 @@
 """Junta arquivos de tradução {"exact": {...}, "patterns": {...}} no dicionário i18n/pt-BR.json.
 
-Uso: python tools/merge_translations.py out_01.json out_02.json …
-Valida que cada pattern traduzido tem os mesmos {n} do original; entradas novas sobrescrevem as antigas.
+Uso: python tools/merge_translations.py [--only-new] out_01.json out_02.json …
+Valida que cada pattern traduzido tem os mesmos {n} do original; entradas novas sobrescrevem as antigas,
+exceto com --only-new (só acrescenta chaves que ainda não existem).
 """
 import json
 import os
@@ -15,7 +16,7 @@ def placeholders(text: str) -> list[str]:
     return sorted(re.findall(r"\{\d+\}", text))
 
 
-def main(paths: list[str]) -> None:
+def main(paths: list[str], only_new: bool = False) -> None:
     with open(DICT_PATH, encoding="utf-8") as fh:
         current = json.load(fh)
     bad = 0
@@ -31,6 +32,8 @@ def main(paths: list[str]) -> None:
                     print(f"[marcadores diferentes] {path}: {en!r} -> {pt!r}")
                     bad += 1
                     continue
+                if only_new and en in current.get(section, {}):
+                    continue
                 current.setdefault(section, {})[en] = pt
     for section in ("exact", "patterns"):
         current[section] = dict(sorted(current.get(section, {}).items()))
@@ -42,4 +45,5 @@ def main(paths: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    args = sys.argv[1:]
+    main([a for a in args if a != "--only-new"], only_new="--only-new" in args)
