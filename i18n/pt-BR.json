@@ -11934,7 +11934,8 @@
   "你是由上海人工智能实验室联合商汤科技开发的书生多模态大模型，英文名叫InternVL, 是一个有用无害的人工智能助手。": "你是由上海人工智能实验室联合商汤科技开发的书生多模态大模型，英文名叫InternVL, 是一个有用无害的人工智能助手。",
   "＋ Import": "＋ Importar",
   "📁 Default": "📁 Padrão",
-  "🤖 New Deepy session": "🤖 Nova sessão do Deepy"
+  "🤖 New Deepy session": "🤖 Nova sessão do Deepy",
+  "Refmods": "Refmods"
  },
  "patterns": {
   "\"Space isn't working because\" {0}": "\"O Space não está funcionando porque\" {0}",
@@ -13471,6 +13472,7 @@
   "— your NVIDIA GPU ({0} GB VRAM) is eligible. Gain Showrunner, multi-step planning, image/video/audio tool chaining, and end-to-end handling of long creations. Select {1} below to switch.": "— sua GPU NVIDIA ({0} GB de VRAM) é elegível. Ganhe o Showrunner, planejamento em várias etapas, encadeamento de ferramentas de imagem/vídeo/áudio e execução de ponta a ponta de criações longas. Selecione {1} abaixo para mudar.",
   "— {0} below.": "— {0} abaixo.",
   "…and {0} more changes": "…e mais {0} alterações",
-  "🤖 MCP Agent {0} · Folder": "🤖 Agente MCP {0} · Pasta"
+  "🤖 MCP Agent {0} · Folder": "🤖 Agente MCP {0} · Pasta",
+  "[Success] Plugin '{0}' installed. It has been auto-enabled. Please restart WanGP.": "[Sucesso] Plugin '{0}' instalado. Ele foi ativado automaticamente. Reinicie o WanGP."
  }
 }
