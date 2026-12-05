@@ -112,14 +112,52 @@
         return changed ? out : null;
       }
 
+      // Proteção contra laço: se outro script desfaz a mesma tradução muitas vezes em poucos segundos
+      // (briga de scripts), o original fica. Re-render normal e esporádico continua sendo traduzido.
+      var reverts = new WeakMap();
+      var textFrom = new WeakMap();
+      var LOOP_REVERTS = 20, LOOP_WINDOW_MS = 2000;
+
+      function gaveUp(target, key) {
+        var r = reverts.get(target);
+        if (!r) { r = {}; reverts.set(target, r); }
+        var now = Date.now(), e = r[key];
+        if (e === true) return true;
+        if (!e || now - e.start > LOOP_WINDOW_MS) e = r[key] = { start: now, n: 0 };
+        if (++e.n > LOOP_REVERTS) { r[key] = true; return true; }
+        return false;
+      }
+
+      // Textos que o próprio WanGP ainda procura em inglês (ex.: o Magic Mask testa editor.innerText):
+      // mostram a tradução e guardam o original num <span> visualmente oculto, lido só pelo innerText.
+      var KEEP_ORIGINAL = { "Upload an image": 1, "select the draw tool to start": 1 };
+
+      function keepOriginal(node, original) {
+        var parent = node.parentElement;
+        if (!parent || parent.querySelector(":scope > .wangp-ptbr-orig")) return;
+        var span = doc.createElement("span");
+        span.className = "wangp-ptbr-orig wangp-ptbr-skip";
+        span.setAttribute("aria-hidden", "true");
+        span.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;";
+        span.textContent = original;
+        parent.appendChild(span);
+      }
+
       function doText(node) {
         var cur = node.data;
-        if (textDone.get(node) === cur) return;
+        var last = textDone.get(node);
+        if (last === cur) return;
         if (skipped(node.parentElement)) { textDone.set(node, cur); return; }
         var multiline = cur.indexOf("\n") >= 0 && node.parentElement.closest("code.language-text");
         var t = multiline ? translateLines(cur) : translate(cur);
-        if (t !== null) { node.data = t; textDone.set(node, t); }
-        else textDone.set(node, cur);
+        // Reversão = o mesmo texto em inglês voltou depois de traduzido (não é uma atualização nova).
+        if (t !== null && textFrom.get(node) === cur && gaveUp(node, "text")) t = null;
+        if (t !== null) {
+          node.data = t;
+          textDone.set(node, t);
+          textFrom.set(node, cur);
+          if (KEEP_ORIGINAL[norm(cur)]) keepOriginal(node, cur);
+        } else textDone.set(node, cur);
       }
 
       // ---------------------------------------------------------- frases quebradas em <span> por palavra
@@ -161,7 +199,8 @@
         if (!seen) { seen = {}; attrDone.set(el, seen); }
         if (seen[name] === cur) return;
         var t = translate(cur);
-        if (t !== null) { seen[name] = t; el.setAttribute(name, t); }
+        if (t !== null && seen["from:" + name] === cur && gaveUp(el, name)) t = null;
+        if (t !== null) { seen[name] = t; seen["from:" + name] = cur; el.setAttribute(name, t); }
         else seen[name] = cur;
       }
 

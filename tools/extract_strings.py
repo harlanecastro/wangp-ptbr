@@ -427,7 +427,7 @@ DEEPY_UI = (
 
 
 def wants_python(rel: str, source_head: str) -> bool:
-    if rel.startswith(("docs/", "tests/", "plugins/wangp-", "plugins/wan2gp-") + LLM_ONLY) or rel.endswith("deepy_toolbox.py"):
+    if rel.startswith(("docs/", "tests/", "plugins/wangp-ptbr/") + LLM_ONLY) or rel.endswith("deepy_toolbox.py"):
         return False
     if rel.startswith("shared/deepy/"):
         return rel.startswith(DEEPY_UI)
@@ -447,7 +447,7 @@ def scan_repo(collector: Collector, root: str):
         for name in filenames:
             path = os.path.join(dirpath, name)
             rel = os.path.relpath(path, root).replace(os.sep, "/")
-            if rel.startswith(("plugins/wangp-", "plugins/wan2gp-")):
+            if rel.startswith("plugins/wangp-ptbr/"):  # o próprio tradutor
                 continue
             if name.endswith(".py"):
                 with open(path, encoding="utf-8", errors="ignore") as fh:
