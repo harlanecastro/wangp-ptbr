@@ -1,9 +1,9 @@
 {
   "name": "WanGP pt-BR",
   "author": "Harlane Castro",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Traduz toda a interface do WanGP para português do Brasil, sem alterar arquivos do WanGP.",
-  "date": "2026-12-05T18:00",
+  "date": "2026-12-05T18:30",
   "wan2gp_version": "20.30",
   "type": "extension",
   "info_card": {
