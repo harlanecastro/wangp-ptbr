@@ -19,7 +19,7 @@
       var translated = new Set(); // textos que já são tradução: nunca contam como faltando
       Object.keys(DICT.exact || {}).forEach(function (k) { exact.set(k, DICT.exact[k]); translated.add(DICT.exact[k]); });
       // Só registra como faltando o que parece texto de interface (não URL, caminho ou identificador).
-      var NOT_UI = /^(https?:\/\/|www\.)|^[\w.\-]+\/[\w.\-\/]*$|^[\w\-]+\.[a-z0-9]{2,4}$|^[a-z0-9_]+$/;
+      var NOT_UI = /^(https?:\/\/|www\.)|^[\w.\-]+\/[\w.\-\/]*$|^[\w\-]+\.[a-z0-9]{2,4}$|^[a-z0-9]*[_0-9][a-z0-9_]*$/;
 
       // Padrões com {0}, {1}…: viram regex ancorada; os mais específicos (mais texto fixo) primeiro.
       var patterns = Object.keys(DICT.patterns || {}).map(function (en) {

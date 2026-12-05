@@ -11816,7 +11816,8 @@
   "In the video, a man is presented. The man is in a city and looks at his watch.": "No vídeo, aparece um homem, que está na cidade e olha para o relógio.",
   "! {Product}=\"watch\",\"perfume\",\"sneakers\" : {Mood}=\"luxury\",\"minimal\",\"energetic\"": "! {Produto}=\"relógio\",\"perfume\",\"tênis\" : {Clima}=\"luxuoso\",\"minimalista\",\"enérgico\"",
   "Studio advertising photo of a {Product}, {Mood} style, clean background, premium lighting, centered composition": "Foto publicitária de estúdio de {Produto}, estilo {Clima}, fundo limpo, iluminação premium, composição centralizada",
-  "Generated Frames = [Nb Windows - 1] x [Window Size - Overlap - Discard] + Window Size": "Quadros gerados = [Nº de janelas - 1] x [Tamanho da janela - Sobreposição - Descarte] + Tamanho da janela"
+  "Generated Frames = [Nb Windows - 1] x [Window Size - Overlap - Discard] + Window Size": "Quadros gerados = [Nº de janelas - 1] x [Tamanho da janela - Sobreposição - Descarte] + Tamanho da janela",
+  "making": "criar"
  },
  "patterns": {
   "\"Space isn't working because\" {0}": "\"O Space não está funcionando porque\" {0}",
