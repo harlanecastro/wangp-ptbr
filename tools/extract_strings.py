@@ -295,7 +295,7 @@ class PyVisitor(ast.NodeVisitor):
 
 def scan_python(collector: Collector, path: str, rel: str):
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8-sig") as fh:  # -sig: aceita arquivos com BOM
             tree = ast.parse(fh.read(), filename=rel)
     except (SyntaxError, UnicodeDecodeError):
         return
