@@ -101,11 +101,23 @@
       // ---------------------------------------------------------- nós de texto
       var textDone = new WeakMap();
 
+      // Exemplos em bloco de texto (várias linhas): cada linha é traduzida sozinha, mantendo as quebras.
+      function translateLines(text) {
+        var changed = false;
+        var out = text.split("\n").map(function (line) {
+          var t = translate(line);
+          if (t !== null) { changed = true; return t; }
+          return line;
+        }).join("\n");
+        return changed ? out : null;
+      }
+
       function doText(node) {
         var cur = node.data;
         if (textDone.get(node) === cur) return;
         if (skipped(node.parentElement)) { textDone.set(node, cur); return; }
-        var t = translate(cur);
+        var multiline = cur.indexOf("\n") >= 0 && node.parentElement.closest("code.language-text");
+        var t = multiline ? translateLines(cur) : translate(cur);
         if (t !== null) { node.data = t; textDone.set(node, t); }
         else textDone.set(node, cur);
       }
