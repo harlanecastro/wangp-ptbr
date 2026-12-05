@@ -90,6 +90,8 @@
       // Blocos de código ficam em inglês, exceto os de texto simples (exemplos de pedido, class="language-text").
       function skipped(el) {
         if (!el || !el.closest) return true;
+        // <option> sem value usa o próprio texto como valor: traduzir mudaria o que o app recebe.
+        if (el.tagName === "OPTION" && !el.hasAttribute("value")) return true;
         var hit = el.closest(SKIP_SELECTOR);
         if (!hit) return false;
         if ((hit.tagName === "CODE" || hit.tagName === "PRE") && el.closest("code.language-text")) {
