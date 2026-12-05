@@ -1,8 +1,8 @@
 /* Cobertura da tradução: cole no console do Chrome com o WanGP aberto (ou rode pelo Claude in Chrome).
    Abre cada aba e sub-aba, espera renderizar, e devolve o texto em inglês que ficou sem tradução,
    incluindo o que os iframes (Showrunner, Motion Designer) informarem.
-   Não clica em nada além das abas. */
-(async function wangpPtbrCoverage() {
+   Não clica em nada além das abas, e pula as abas que trocam o modelo (Texto para vídeo / imagem). */
+(async function wangpPtbrCoverage(skipTabs = /^(Texto para vídeo|Texto para imagem|Text to Video|Text to Image)$/) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const api = window.__wangpPtbr;
   if (!api) return { error: "tradutor não está carregado nesta página" };
@@ -13,6 +13,7 @@
     const tabs = [...document.querySelectorAll('[role="tab"]')].filter((t) => t.offsetParent !== null);
     let any = false;
     for (const tab of tabs) {
+      if (skipTabs.test(tab.textContent.trim())) continue;
       const key = tab.id || tab.textContent.trim() + "|" + (tab.closest("[id]")?.id || "");
       if (clicked.has(key)) continue;
       clicked.add(key);
