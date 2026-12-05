@@ -187,9 +187,12 @@
       // ---------------------------------------------------------- iframes
       var iframeDone = new WeakSet();
 
+      // O dicionário não vai no HTML do iframe (o Chrome limita data: URL a 2 MB): o iframe pede à página pai.
       function selfSource() {
-        return "(" + installTranslator.toString() + ")(window," +
-          JSON.stringify(DICT).replace(/<\//g, "<\\/").split(String.fromCharCode(0x2028)).join("\\u2028").split(String.fromCharCode(0x2029)).join("\\u2029") + ");";
+        return "(function(){var install=" + installTranslator.toString() + ";" +
+          "window.addEventListener('message',function h(e){if(e.data&&e.data.type==='wangp-ptbr-dict'){" +
+          "window.removeEventListener('message',h);install(window,e.data.dict);}});" +
+          "parent.postMessage({type:'wangp-ptbr-need-dict'},'*');})();";
       }
 
       function decodeBase64Utf8(b64) {
@@ -293,6 +296,12 @@
           attributeFilter: TEXT_ATTRS.concat(["src", "disabled", "readonly"])
         });
       }
+
+      // Entrega o dicionário aos iframes data: que pedirem (Motion Designer).
+      win.addEventListener("message", function (ev) {
+        if (!ev.data || ev.data.type !== "wangp-ptbr-need-dict" || !ev.source) return;
+        try { ev.source.postMessage({ type: "wangp-ptbr-dict", dict: DICT }, "*"); } catch (e) { }
+      });
 
       // Iframes respondem ao pai com a lista do que ficou sem tradução (usado pelo coverage_check.js).
       win.addEventListener("message", function (ev) {
