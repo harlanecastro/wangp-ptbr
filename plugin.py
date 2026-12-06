@@ -1,4 +1,4 @@
-"""WanGP pt-BR: injeta no navegador o tradutor e o dicionário pt-BR (ver translator.js)."""
+"""WanGP pt-BR: injeta no navegador o tradutor e o dicionário pt-BR (ver translator.js) e pede ao Deepy que fale português (deepy_guidance.py)."""
 import json
 import os
 
@@ -42,3 +42,14 @@ class PtBrTranslatorPlugin(WAN2GPPlugin):
             self.add_custom_js(build_script())
         except Exception as exc:  # um erro aqui não pode impedir o WanGP de abrir
             print(f"[wangp-ptbr] tradução desativada: {exc}")
+        self.request_global("server_config")
+        self.request_global("server_config_filename")
+
+    def post_ui_setup(self, components):
+        # O Deepy fala com o usuário em português (bloco próprio no campo "Guidance" do Deepy Prime).
+        try:
+            from .deepy_guidance import apply
+            print(f"[wangp-ptbr] {apply(self.server_config, self.server_config_filename)}")
+        except Exception as exc:
+            print(f"[wangp-ptbr] instrução de português do Deepy não aplicada: {exc}")
+        return {}
