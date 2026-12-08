@@ -22,19 +22,19 @@
       var NOT_UI = /^(https?:\/\/|www\.)|^[\w.\-]+\/[\w.\-\/]*$|^[\w\-]+\.[a-z0-9]{2,4}$|^[a-z0-9]*[_0-9][a-z0-9_]*$/;
 
       // Padrões com {0}, {1}…: viram regex ancorada; os mais específicos (mais texto fixo) primeiro.
+      // {0#} no inglês só aceita um número (ex.: "{0#} shots"), para não pegar "Insert a shot".
       var patterns = Object.keys(DICT.patterns || {}).map(function (en) {
-        var parts = en.split(/\{(\d+)\}/);
+        var parts = en.split(/\{(\d+)(#?)\}/);
         var source = "^", literal = "", longest = "";
         var order = [];
-        for (var i = 0; i < parts.length; i++) {
-          if (i % 2 === 0) {
-            var chunk = parts[i];
-            literal += chunk;
-            if (chunk.trim().length > longest.length) longest = chunk.trim();
-            source += chunk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
-          } else {
-            order.push(parts[i]);
-            source += "([\\s\\S]+?)";
+        for (var i = 0; i < parts.length; i += 3) {
+          var chunk = parts[i];
+          literal += chunk;
+          if (chunk.trim().length > longest.length) longest = chunk.trim();
+          source += chunk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+          if (i + 1 < parts.length) {
+            order.push(parts[i + 1]);
+            source += parts[i + 2] ? "(\\d[\\d.,]*)" : "([\\s\\S]+?)";
           }
         }
         return { re: new RegExp(source + "$"), pt: DICT.patterns[en], order: order, weight: literal.length, needle: longest };

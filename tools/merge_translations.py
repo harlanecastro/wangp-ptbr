@@ -13,7 +13,7 @@ DICT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 
 
 def placeholders(text: str) -> list[str]:
-    return sorted(re.findall(r"\{\d+\}", text))
+    return sorted(re.findall(r"\{\d+\}", text.replace("#}", "}")))  # {0#} (só número) vale como {0}
 
 
 def main(paths: list[str], only_new: bool = False) -> None:
